@@ -314,6 +314,7 @@
   const PING_METRIC_SUFFIXES = ['cm', 'ct', 'cu']
   const maxHistoryPoints = 60
   const refreshIntervalMs = 1000
+  const minFetchIntervalMs = 800
   const searchKeywords = ['iepl', 'nat', 'cn', 'hk', 'jp', 'sg', 'us']
 
   const { t, locale } = useI18n()
@@ -344,6 +345,11 @@
   let clockTimer = null
   let themeMediaQuery = null
   let themeChangeHandler = null
+
+  const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
+  let lastFetchStartAt = 0
+  let fetchInFlight = false
+  let pendingFetchTimer = null
 
   const apiConfigs = [
     { key: 'cpu', url: '/api/cpu', intervalMs: 1000, lastFetch: 0 },
@@ -1000,23 +1006,43 @@
   }
 
   async function fetchData () {
-    const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
-    const now = Date.now()
+    // 上一轮请求还没结束（网络差时可能很慢），直接跳过，避免请求堆积
+    if (fetchInFlight) {
+      return
+    }
 
-    const pendingRequests = apiConfigs.filter(config =>
+    const now = Date.now()
+    const elapsed = now - lastFetchStartAt
+
+    // 节流：0.8 秒内最多发起一次请求，多余的调用延迟到窗口结束后补发一次
+    if (elapsed < minFetchIntervalMs) {
+      scheduleFetch(minFetchIntervalMs - elapsed)
+      return
+    }
+
+    const pendingConfigs = apiConfigs.filter(config =>
       (now - config.lastFetch) >= config.intervalMs,
-    ).map(config => {
+    )
+
+    if (pendingConfigs.length === 0) {
+      return
+    }
+
+    lastFetchStartAt = now
+    fetchInFlight = true
+
+    const pendingRequests = pendingConfigs.map(config => {
+      // 请求发出时就标记时间，避免慢响应期间被重复发起
+      config.lastFetch = now
       return axios.get(`${baseUrl}${config.url}`)
         .then(res => ({ key: config.key, res }))
         .catch(error => {
           console.error(`Fetch failed for ${config.url}`, error)
+          // 失败的接口下一轮立即重试
+          config.lastFetch = 0
           return { key: config.key, res: null }
         })
     })
-
-    if (pendingRequests.length === 0) {
-      return
-    }
 
     try {
       const results = await Promise.all(pendingRequests)
@@ -1026,12 +1052,6 @@
         if (!res || !res.data) {
           continue
         }
-
-        const config = apiConfigs.find(c => c.key === key)
-        if (!config) {
-          continue
-        }
-        config.lastFetch = now
 
         const csvText = res.data
         const parsed = Papa.parse(csvText, { header: true, dynamicTyping: true })
@@ -1054,13 +1074,29 @@
       updateViewData()
     } catch (error) {
       console.error('fetchData error:', error)
+    } finally {
+      fetchInFlight = false
     }
+  }
+
+  function scheduleFetch (delay) {
+    if (pendingFetchTimer !== null) {
+      return
+    }
+    pendingFetchTimer = window.setTimeout(() => {
+      pendingFetchTimer = null
+      fetchData()
+    }, Math.max(0, delay))
   }
 
   function stopRefreshTimer () {
     if (refreshTimer !== null) {
       clearInterval(refreshTimer)
       refreshTimer = null
+    }
+    if (pendingFetchTimer !== null) {
+      clearTimeout(pendingFetchTimer)
+      pendingFetchTimer = null
     }
   }
 
