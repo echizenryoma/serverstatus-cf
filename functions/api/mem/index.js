@@ -13,6 +13,7 @@ from(bucket: "server")
     r["_field"] == "swap_total" or
     r["_field"] == "swap_free"
   )
+  |> group(columns: ["_field", "host"])
   |> last()
   |> pivot(rowKey:["host"], columnKey: ["_field"], valueColumn: "_value")
   |> keep(columns: ["host", "total", "used", "swap_total", "swap_free"])

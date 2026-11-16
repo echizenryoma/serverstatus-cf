@@ -7,7 +7,7 @@ export async function onRequest ({ request, env }) {
 from(bucket: "server")
   |> range(start: -60s)
   |> filter(fn: (r) => r["_measurement"] == "info")
-  |> last(column: "host")
+  |> last()
   |> pivot(rowKey:["host"], columnKey: ["_field"], valueColumn: "_value")
   |> keep(columns: ["host", "loc", "have_ipv4", "have_ipv6", "up_mbps", "down_mbps", "cpu", "kernel", "traffic_quota_gb", "os"])
 `

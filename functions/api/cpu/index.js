@@ -13,6 +13,7 @@ cpu = from(bucket: "server")
     r["_field"] == "usage_user"
   )
   |> filter(fn: (r) => r["cpu"] == "cpu-total")
+  |> group(columns: ["_field", "host"])
   |> last()
   |> pivot(rowKey:["host"], columnKey: ["_field"], valueColumn: "_value")
   |> keep(columns: ["host", "usage_system", "usage_user", "usage_steal"])
@@ -27,6 +28,7 @@ system = from(bucket: "server")
     r["_field"] == "load15" or
     r["_field"] == "n_cpus"
   )
+  |> group(columns: ["_field", "host"])
   |> last()
   |> pivot(rowKey:["host"], columnKey: ["_field"], valueColumn: "_value")
   |> keep(columns: ["host", "uptime", "load1", "load5", "load15", "n_cpus"])
