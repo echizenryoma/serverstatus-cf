@@ -279,9 +279,9 @@
 </template>
 
 <script setup>
+  import { linesToTables, stringToLines } from '@influxdata/influxdb-client'
   import axios from 'axios'
   import { ms } from 'enhanced-ms'
-  import Papa from 'papaparse'
   import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
   import { useI18n } from 'vue-i18n'
   import { useDisplay, useTheme } from 'vuetify'
@@ -723,22 +723,35 @@
     if (!cpu) {
       return
     }
-    view.uptime = cpu.uptime
-    view.load = cpu.load1.toFixed(2) || 0
-    view.cpu = Math.round(cpu.usage_user + cpu.usage_system + cpu.usage_steal) || 0
-    view.load_detail = `${cpu.load1.toFixed(2)} / ${cpu.load5.toFixed(2)} / ${cpu.load15.toFixed(2)}`
-    view.cpu_detail = `${cpu.usage_system.toFixed(2)}% / ${cpu.usage_user.toFixed(2)}% / ${cpu.usage_steal.toFixed(2)}%`
-    view.cpu_cores = cpu.n_cpus
+    const load1 = Number(cpu.load1) || 0
+    const load5 = Number(cpu.load5) || 0
+    const load15 = Number(cpu.load15) || 0
+    const usageSystem = Number(cpu.usage_system) || 0
+    const usageUser = Number(cpu.usage_user) || 0
+    const usageSteal = Number(cpu.usage_steal) || 0
+
+    view.uptime = cpu.uptime || 0
+    view.load = load1.toFixed(2)
+    view.cpu = Math.round(usageUser + usageSystem + usageSteal) || 0
+    view.load_detail = `${load1.toFixed(2)} / ${load5.toFixed(2)} / ${load15.toFixed(2)}`
+    view.cpu_detail = `${usageSystem.toFixed(2)}% / ${usageUser.toFixed(2)}% / ${usageSteal.toFixed(2)}%`
+    view.cpu_cores = cpu.n_cpus || 0
   }
 
   function updateMemoryView (mem, view) {
     if (!mem) {
       return
     }
-    view.memory = Math.round(mem.used / mem.total * 100) || 0
-    view.memory_detail = `${formatSize(mem.used, { standard: 'iec' })} (${Math.round(mem.used / mem.total * 100)}%) / ${formatSize(mem.total, { standard: 'iec' })}`
-    view.swap_detail = mem.swap_total > 0
-      ? `${formatSize((mem.swap_total - mem.swap_free), { standard: 'iec' })} (${Math.round((mem.swap_total - mem.swap_free) / mem.swap_total * 100)}%) / ${formatSize(mem.swap_total, { standard: 'iec' })}`
+    const used = Number(mem.used) || 0
+    const total = Number(mem.total) || 0
+    const swapTotal = Number(mem.swap_total) || 0
+    const swapFree = Number(mem.swap_free) || 0
+    const percent = total > 0 ? Math.round(used / total * 100) : 0
+
+    view.memory = percent
+    view.memory_detail = `${formatSize(used, { standard: 'iec' })} (${percent}%) / ${formatSize(total, { standard: 'iec' })}`
+    view.swap_detail = swapTotal > 0
+      ? `${formatSize((swapTotal - swapFree), { standard: 'iec' })} (${Math.round((swapTotal - swapFree) / swapTotal * 100)}%) / ${formatSize(swapTotal, { standard: 'iec' })}`
       : '-'
   }
 
@@ -746,16 +759,20 @@
     if (!disk) {
       return
     }
-    view.disk = Math.round(disk.used / disk.total * 100) || 0
-    view.disk_detail = `${formatSize(disk.used, { standard: 'iec' })} (${Math.round(disk.used / disk.total * 100)}%) / ${formatSize(disk.total, { standard: 'iec' })}`
+    const used = Number(disk.used) || 0
+    const total = Number(disk.total) || 0
+    const percent = total > 0 ? Math.round(used / total * 100) : 0
+
+    view.disk = percent
+    view.disk_detail = `${formatSize(used, { standard: 'iec' })} (${percent}%) / ${formatSize(total, { standard: 'iec' })}`
   }
 
   function updateNetworkView (net, view) {
     if (!net) {
       return
     }
-    view.net_recv = net.bytes_recv
-    view.net_sent = net.bytes_sent
+    view.net_recv = Number(net.bytes_recv) || 0
+    view.net_sent = Number(net.bytes_sent) || 0
     appendSpeedChart(view, net)
   }
 
@@ -840,11 +857,15 @@
   function calculateTrafficRange (currentTraffic, previousTraffic, uptimeMs, rangeStart) {
     const elapsedMs = Date.now() - rangeStart.getTime()
     const hasSnapshot = previousTraffic && uptimeMs > elapsedMs
+    const curRecv = Number(currentTraffic?.bytes_recv) || 0
+    const curSent = Number(currentTraffic?.bytes_sent) || 0
+    const prevRecv = Number(previousTraffic?.bytes_recv) || 0
+    const prevSent = Number(previousTraffic?.bytes_sent) || 0
 
     if (hasSnapshot) {
       return {
-        recv: Math.max(0, currentTraffic.bytes_recv - (previousTraffic.bytes_recv || 0)),
-        sent: Math.max(0, currentTraffic.bytes_sent - (previousTraffic.bytes_sent || 0)),
+        recv: Math.max(0, curRecv - prevRecv),
+        sent: Math.max(0, curSent - prevSent),
       }
     }
 
@@ -854,8 +875,8 @@
 
     const rate = elapsedMs / uptimeMs
     return {
-      recv: Math.max(0, currentTraffic.bytes_recv * rate),
-      sent: Math.max(0, currentTraffic.bytes_sent * rate),
+      recv: Math.max(0, curRecv * rate),
+      sent: Math.max(0, curSent * rate),
     }
   }
 
@@ -956,8 +977,10 @@
     view.traffic_1m_recv = monthlyTraffic.recv
     view.traffic_1m_sent = monthlyTraffic.sent
 
-    const totalTraffic = currentTraffic.bytes_recv + currentTraffic.bytes_sent
-    view.traffic_detail = `${formatSize(currentTraffic.bytes_recv)} / ${formatSize(currentTraffic.bytes_sent)} / ${formatSize(totalTraffic)}`
+    const curRecv = Number(currentTraffic.bytes_recv) || 0
+    const curSent = Number(currentTraffic.bytes_sent) || 0
+    const totalTraffic = curRecv + curSent
+    view.traffic_detail = `${formatSize(curRecv)} / ${formatSize(curSent)} / ${formatSize(totalTraffic)}`
     const monthlyTotalTraffic = monthlyTraffic.recv + monthlyTraffic.sent
     view.monthly_traffic_detail = formatQuotaUsageDetail(monthlyTotalTraffic, view.traffic_quota)
   }
@@ -995,6 +1018,27 @@
 
     applyPingMetricsToView(view, activeMetrics)
     appendLatencyChart(view, activeMetrics)
+  }
+
+  function parseInfluxCsv (csvText) {
+    if (!csvText || typeof csvText !== 'string') {
+      return []
+    }
+    const rows = []
+    try {
+      stringToLines(csvText, linesToTables({
+        next (row, tableMeta) {
+          rows.push(tableMeta.toObject(row))
+        },
+        error (err) {
+          console.error('Failed to parse Influx CSV:', err)
+        },
+        complete () {},
+      }))
+    } catch (error) {
+      console.error('parseInfluxCsv error:', error)
+    }
+    return rows
   }
 
   function updateViewData () {
@@ -1054,10 +1098,10 @@
         }
 
         const csvText = res.data
-        const parsed = Papa.parse(csvText, { header: true, dynamicTyping: true })
+        const rows = parseInfluxCsv(csvText)
 
-        for (const row of parsed.data.filter(
-          row => row.host && row.host.trim() !== '',
+        for (const row of rows.filter(
+          row => row.host && String(row.host).trim() !== '',
         )) {
           const host = row.host
           if (!dataMap.has(host)) {
