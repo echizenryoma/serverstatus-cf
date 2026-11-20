@@ -14,6 +14,8 @@ from(bucket: "server")
   |> group(columns: ["_field", "host"])
   |> last()
   |> pivot(rowKey:["host"], columnKey: ["_field"], valueColumn: "_value")
+  |> fill(column: "total", value: 0)
+  |> fill(column: "used", value: 0)
   |> keep(columns: ["host", "total", "used"])
 `
       return await queryInflux(env, influxQl)
