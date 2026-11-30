@@ -1,6 +1,6 @@
 import { executeGreptimeQueries, jsonResponse, mergeByHost } from '../../utils'
 
-export async function onRequest ({ request, env }) {
+export async function onRequest({ request, env }) {
   if (request.method === 'GET') {
     try {
       const buildDiskSql = table => `
@@ -15,7 +15,7 @@ FROM (
     ROW_NUMBER() OVER (PARTITION BY host, device ORDER BY greptime_timestamp DESC, mountpoint ASC) AS rn
   FROM ${table}
   WHERE greptime_timestamp >= now() - INTERVAL '30 seconds'
-    AND mountpoint IN ('/', '/data')
+    AND mountpoint IN ('/', '/data', '/host', '/host/data')
 ) t
 WHERE rn = 1
 GROUP BY host

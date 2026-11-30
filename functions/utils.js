@@ -59,11 +59,12 @@ export async function executeGreptimeSql (env, sql) {
   const response = await fetch(getGreptimeEndpoint(env), {
     method: 'POST',
     headers,
-    body: new URLSearchParams({ sql }),
+    body: new URLSearchParams({ sql }).toString(),
   })
 
   if (!response.ok) {
-    throw new Error(`GreptimeDB query failed: ${response.status} ${response.statusText}`)
+    const errorBody = await response.text().catch(() => '')
+    throw new Error(`GreptimeDB query failed: ${response.status} ${response.statusText}${errorBody ? ` - ${errorBody}` : ''}`)
   }
 
   const payload = await response.json()
@@ -108,7 +109,7 @@ FROM (
     host,
     ${valueExpr},
     ROW_NUMBER() OVER (PARTITION BY host ORDER BY greptime_timestamp DESC) AS rn
-  FROM ${table}
+  FROM "${table}"
   WHERE greptime_timestamp >= now() - INTERVAL '${window}'${whereClause}
 ) t
 WHERE rn = 1
