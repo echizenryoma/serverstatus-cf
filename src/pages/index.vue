@@ -708,14 +708,18 @@
       }
       return
     }
-    view.ipv4 = info.have_ipv4 || ''
-    view.ipv6 = info.have_ipv6 || ''
+    view.ipv4 = info.have_ipv4 || view.ipv4 || ''
+    view.ipv6 = info.have_ipv6 || view.ipv6 || ''
     view.location = (info.loc || hostLocation || view.location || 'un').toLowerCase()
-    view.network_detail = `${formatSpeed(info.down_mbps / 8 * 1000 * 1000, speedUnit.value === 'bit')} / ${formatSpeed(info.up_mbps / 8 * 1000 * 1000, speedUnit.value === 'bit')}`
-    view.cpu_module = info.cpu
+    if (info.down_mbps > 0 || info.up_mbps > 0 || view.network_detail === '-') {
+      view.network_detail = `${formatSpeed((info.down_mbps || 0) / 8 * 1000 * 1000, speedUnit.value === 'bit')} / ${formatSpeed((info.up_mbps || 0) / 8 * 1000 * 1000, speedUnit.value === 'bit')}`
+    }
+    view.cpu_module = info.cpu || view.cpu_module || '-'
     view.os = info.os || view.os || '-'
-    view.kernel = info.kernel
-    view.traffic_quota = info.traffic_quota_gb * 1000 * 1000 * 1000
+    view.kernel = info.kernel || view.kernel || '-'
+    if (info.traffic_quota_gb > 0 || view.traffic_quota === 0) {
+      view.traffic_quota = (info.traffic_quota_gb || 0) * 1000 * 1000 * 1000
+    }
   }
 
   function updateCpuView (cpu, view) {
@@ -729,12 +733,12 @@
     const usageUser = Number(cpu.usage_user) || 0
     const usageSteal = Number(cpu.usage_steal) || 0
 
-    view.uptime = cpu.uptime || 0
+    view.uptime = cpu.uptime ?? view.uptime ?? 0
     view.load = load1.toFixed(2)
     view.cpu = Math.round(usageUser + usageSystem + usageSteal) || 0
     view.load_detail = `${load1.toFixed(2)} / ${load5.toFixed(2)} / ${load15.toFixed(2)}`
     view.cpu_detail = `${usageSystem.toFixed(2)}% / ${usageUser.toFixed(2)}% / ${usageSteal.toFixed(2)}%`
-    view.cpu_cores = cpu.n_cpus || 0
+    view.cpu_cores = cpu.n_cpus || view.cpu_cores || 0
   }
 
   function updateMemoryView (mem, view) {
@@ -743,6 +747,9 @@
     }
     const used = Number(mem.used) || 0
     const total = Number(mem.total) || 0
+    if (total <= 0 && view.memory_detail !== '-') {
+      return
+    }
     const swapTotal = Number(mem.swap_total) || 0
     const swapFree = Number(mem.swap_free) || 0
     const percent = total > 0 ? Math.round(used / total * 100) : 0
@@ -760,6 +767,9 @@
     }
     const used = Number(disk.used) || 0
     const total = Number(disk.total) || 0
+    if (total <= 0 && view.disk_detail !== '-') {
+      return
+    }
     const percent = total > 0 ? Math.round(used / total * 100) : 0
 
     view.disk = percent
@@ -1027,6 +1037,23 @@
     viewData.value = db.value.map(item => formatViewDataItem(item, previousViewDataMap.get(item.host)))
   }
 
+  function mergeMetricRow (existing, incoming) {
+    if (!existing) {
+      return incoming
+    }
+    const merged = { ...existing }
+    for (const [field, value] of Object.entries(incoming)) {
+      if (value === null || value === undefined) {
+        continue
+      }
+      if (typeof value === 'string' && value.trim() === '' && existing[field]) {
+        continue
+      }
+      merged[field] = value
+    }
+    return merged
+  }
+
   async function fetchData () {
     // 上一轮请求还没结束（网络差时可能很慢），直接跳过，避免请求堆积
     if (fetchInFlight) {
@@ -1087,7 +1114,7 @@
             })
           }
           const item = dataMap.get(host)
-          item[key] = row
+          item[key] = mergeMetricRow(item[key], row)
         }
       }
 
