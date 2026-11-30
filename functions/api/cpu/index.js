@@ -1,6 +1,6 @@
 import { executeGreptimeQueries, jsonResponse, latestByHostSql, mergeByHost } from '../../utils'
 
-export async function onRequest ({ request, env }) {
+export async function onRequest({ request, env }) {
   if (request.method === 'GET') {
     try {
       const cpuSql = `
@@ -11,7 +11,7 @@ WITH per_core_mode AS (
     mode,
     GREATEST(0.0, MAX(greptime_value) - MIN(greptime_value)) AS delta
   FROM node_cpu_seconds_total
-  WHERE greptime_timestamp >= now() - INTERVAL '5 seconds'
+  WHERE greptime_timestamp >= now() - INTERVAL '15 seconds'
   GROUP BY host, cpu, mode
 ),
 totals AS (

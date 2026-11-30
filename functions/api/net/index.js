@@ -1,6 +1,6 @@
 import { executeGreptimeQueries, jsonResponse, mergeByHost, NET_DEVICE_FILTER } from '../../utils'
 
-export async function onRequest ({ request, env }) {
+export async function onRequest({ request, env }) {
   if (request.method === 'GET') {
     try {
       const buildNetRateSql = table => `
@@ -11,7 +11,7 @@ WITH per_dev AS (
     GREATEST(0.0, MAX(greptime_value) - MIN(greptime_value)) AS delta_bytes,
     EXTRACT(EPOCH FROM (MAX(greptime_timestamp) - MIN(greptime_timestamp))) AS delta_sec
   FROM ${table}
-  WHERE greptime_timestamp >= now() - INTERVAL '5 seconds'
+  WHERE greptime_timestamp >= now() - INTERVAL '30 seconds'
     AND ${NET_DEVICE_FILTER}
   GROUP BY host, device
 )
