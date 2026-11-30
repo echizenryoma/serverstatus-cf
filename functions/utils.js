@@ -9,6 +9,9 @@ export const NET_DEVICE_FILTER = '(device LIKE \'wan%\' OR device LIKE \'eth%\' 
 
 function getGreptimeEndpoint (env) {
   const rawHost = (env.GREPTIME_HOST || '').trim()
+  if (!rawHost) {
+    throw new Error('GREPTIME_HOST environment variable is not configured')
+  }
   const baseUrl = rawHost.startsWith('http://') || rawHost.startsWith('https://')
     ? rawHost.replace(/\/+$/, '')
     : `https://${rawHost.replace(/\/+$/, '')}`
@@ -76,6 +79,13 @@ export async function executeGreptimeQueries (env, queries) {
   const results = await Promise.allSettled(
     queries.map(sql => executeGreptimeSql(env, sql)),
   )
+  const rejected = results.filter(result => result.status === 'rejected')
+  for (const failure of rejected) {
+    console.error('GreptimeDB query failed:', failure.reason)
+  }
+  if (rejected.length === results.length && rejected.length > 0) {
+    throw rejected[0].reason
+  }
   return results.map(result => (result.status === 'fulfilled' ? result.value : []))
 }
 
