@@ -14,36 +14,41 @@ export async function onRequest ({ request, env }) {
         {
           rows: totalRows,
           apply: (entry, row) => {
-            entry.total = Number(row.value) || 0
+            if (row.value !== null && row.value !== undefined) {
+              entry.total = Number(row.value)
+            }
           },
         },
         {
           rows: availRows,
           apply: (entry, row) => {
-            entry._available = Number(row.value) || 0
+            if (row.value !== null && row.value !== undefined) {
+              entry._available = Number(row.value)
+            }
           },
         },
         {
           rows: swapTotalRows,
           apply: (entry, row) => {
-            entry.swap_total = Number(row.value) || 0
+            if (row.value !== null && row.value !== undefined) {
+              entry.swap_total = Number(row.value)
+            }
           },
         },
         {
           rows: swapFreeRows,
           apply: (entry, row) => {
-            entry.swap_free = Number(row.value) || 0
+            if (row.value !== null && row.value !== undefined) {
+              entry.swap_free = Number(row.value)
+            }
           },
         },
-      ], () => ({
-        total: 0,
-        _available: 0,
-        swap_total: 0,
-        swap_free: 0,
-      })).map(({ _available, ...entry }) => ({
-        ...entry,
-        used: Math.max(0, entry.total - _available),
-      }))
+      ]).map(({ _available, ...entry }) => {
+        if (entry.total !== undefined && _available !== undefined) {
+          entry.used = Math.max(0, entry.total - _available)
+        }
+        return entry
+      })
 
       return jsonResponse(result)
     } catch {

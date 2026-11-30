@@ -32,17 +32,18 @@ GROUP BY host
     {
       rows: recvRows,
       apply: (entry, row) => {
-        entry.bytes_recv = Number(row.total_bytes) || 0
+        if (row.total_bytes !== null && row.total_bytes !== undefined) {
+          entry.bytes_recv = Number(row.total_bytes)
+        }
       },
     },
     {
       rows: sentRows,
       apply: (entry, row) => {
-        entry.bytes_sent = Number(row.total_bytes) || 0
+        if (row.total_bytes !== null && row.total_bytes !== undefined) {
+          entry.bytes_sent = Number(row.total_bytes)
+        }
       },
     },
-  ], () => ({
-    bytes_recv: 0,
-    bytes_sent: 0,
-  }))
+  ])
 }

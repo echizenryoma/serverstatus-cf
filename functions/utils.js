@@ -116,7 +116,7 @@ WHERE rn = 1
 `
 }
 
-export function mergeByHost (datasets, createDefault) {
+export function mergeByHost (datasets, createDefault = () => ({})) {
   const hostMap = new Map()
   const ensureHost = host => {
     if (!hostMap.has(host)) {

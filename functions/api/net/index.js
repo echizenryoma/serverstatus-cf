@@ -31,19 +31,20 @@ GROUP BY host
         {
           rows: recvRows,
           apply: (entry, row) => {
-            entry.bytes_recv = Number(row.total_rate) || 0
+            if (row.total_rate !== null && row.total_rate !== undefined) {
+              entry.bytes_recv = Number(row.total_rate)
+            }
           },
         },
         {
           rows: sentRows,
           apply: (entry, row) => {
-            entry.bytes_sent = Number(row.total_rate) || 0
+            if (row.total_rate !== null && row.total_rate !== undefined) {
+              entry.bytes_sent = Number(row.total_rate)
+            }
           },
         },
-      ], () => ({
-        bytes_recv: 0,
-        bytes_sent: 0,
-      }))
+      ])
 
       return jsonResponse(result)
     } catch {

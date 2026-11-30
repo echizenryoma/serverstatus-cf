@@ -30,22 +30,25 @@ GROUP BY host
         {
           rows: sizeRows,
           apply: (entry, row) => {
-            entry.total = Number(row.total_bytes) || 0
+            if (row.total_bytes !== null && row.total_bytes !== undefined) {
+              entry.total = Number(row.total_bytes)
+            }
           },
         },
         {
           rows: freeRows,
           apply: (entry, row) => {
-            entry._free = Number(row.total_bytes) || 0
+            if (row.total_bytes !== null && row.total_bytes !== undefined) {
+              entry._free = Number(row.total_bytes)
+            }
           },
         },
-      ], () => ({
-        total: 0,
-        _free: 0,
-      })).map(({ _free, ...entry }) => ({
-        ...entry,
-        used: Math.max(0, entry.total - _free),
-      }))
+      ]).map(({ _free, ...entry }) => {
+        if (entry.total !== undefined && _free !== undefined) {
+          entry.used = Math.max(0, entry.total - _free)
+        }
+        return entry
+      })
 
       return jsonResponse(result)
     } catch {

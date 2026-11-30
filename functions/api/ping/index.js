@@ -58,26 +58,13 @@ WHERE rn = 1
             if (suffix && row.loss_pct !== null && row.loss_pct !== undefined) {
               const loss = Number(row.loss_pct)
               entry[`loss_${suffix}`] = loss
-              if (loss >= 100 && entry[`ping_${suffix}`] === 0) {
+              if (loss >= 100 && (entry[`ping_${suffix}`] === undefined || entry[`ping_${suffix}`] === 0)) {
                 entry[`ping_${suffix}`] = 500
               }
             }
           },
         },
-      ], () => ({
-        ping_ctv4: 500,
-        ping_cmv4: 500,
-        ping_cuv4: 500,
-        ping_ctv6: 500,
-        ping_cmv6: 500,
-        ping_cuv6: 500,
-        loss_ctv4: 100,
-        loss_cmv4: 100,
-        loss_cuv4: 100,
-        loss_ctv6: 100,
-        loss_cmv6: 100,
-        loss_cuv6: 100,
-      }))
+      ])
 
       return jsonResponse(result)
     } catch {

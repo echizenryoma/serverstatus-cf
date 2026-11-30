@@ -54,46 +54,53 @@ FROM totals
         {
           rows: cpuRows,
           apply: (entry, row) => {
-            entry.usage_system = Number(row.usage_system) || 0
-            entry.usage_user = Number(row.usage_user) || 0
-            entry.usage_steal = Number(row.usage_steal) || 0
-            entry.n_cpus = Number(row.n_cpus) || 0
+            if (row.usage_system !== null && row.usage_system !== undefined) {
+              entry.usage_system = Number(row.usage_system)
+            }
+            if (row.usage_user !== null && row.usage_user !== undefined) {
+              entry.usage_user = Number(row.usage_user)
+            }
+            if (row.usage_steal !== null && row.usage_steal !== undefined) {
+              entry.usage_steal = Number(row.usage_steal)
+            }
+            if (row.n_cpus !== null && row.n_cpus !== undefined) {
+              entry.n_cpus = Number(row.n_cpus)
+            }
           },
         },
         {
           rows: load1Rows,
           apply: (entry, row) => {
-            entry.load1 = Number(row.value) || 0
+            if (row.value !== null && row.value !== undefined) {
+              entry.load1 = Number(row.value)
+            }
           },
         },
         {
           rows: load5Rows,
           apply: (entry, row) => {
-            entry.load5 = Number(row.value) || 0
+            if (row.value !== null && row.value !== undefined) {
+              entry.load5 = Number(row.value)
+            }
           },
         },
         {
           rows: load15Rows,
           apply: (entry, row) => {
-            entry.load15 = Number(row.value) || 0
+            if (row.value !== null && row.value !== undefined) {
+              entry.load15 = Number(row.value)
+            }
           },
         },
         {
           rows: uptimeRows,
           apply: (entry, row) => {
-            entry.uptime = Number(row.value) || 0
+            if (row.value !== null && row.value !== undefined) {
+              entry.uptime = Number(row.value)
+            }
           },
         },
-      ], () => ({
-        usage_system: 0,
-        usage_user: 0,
-        usage_steal: 0,
-        uptime: 0,
-        load1: 0,
-        load5: 0,
-        load15: 0,
-        n_cpus: 0,
-      }))
+      ])
 
       return jsonResponse(result)
     } catch {

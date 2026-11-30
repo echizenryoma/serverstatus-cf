@@ -50,33 +50,23 @@ WHERE rn = 1
         {
           rows: metaRows,
           apply: (entry, row) => {
-            entry.loc = row.loc || ''
-            entry.have_ipv4 = row.have_ipv4 || 'no'
-            entry.have_ipv6 = row.have_ipv6 || 'no'
-            entry.up_mbps = Number(row.up_mbps) || 0
-            entry.down_mbps = Number(row.down_mbps) || 0
-            entry.cpu = row.cpu || ''
-            entry.traffic_quota_gb = Number(row.traffic_quota_gb) || 0
-            entry.os = row.os || ''
+            if (row.loc !== null && row.loc !== undefined) entry.loc = row.loc
+            if (row.have_ipv4 !== null && row.have_ipv4 !== undefined) entry.have_ipv4 = row.have_ipv4
+            if (row.have_ipv6 !== null && row.have_ipv6 !== undefined) entry.have_ipv6 = row.have_ipv6
+            if (row.up_mbps !== null && row.up_mbps !== undefined) entry.up_mbps = Number(row.up_mbps)
+            if (row.down_mbps !== null && row.down_mbps !== undefined) entry.down_mbps = Number(row.down_mbps)
+            if (row.cpu !== null && row.cpu !== undefined) entry.cpu = row.cpu
+            if (row.traffic_quota_gb !== null && row.traffic_quota_gb !== undefined) entry.traffic_quota_gb = Number(row.traffic_quota_gb)
+            if (row.os !== null && row.os !== undefined) entry.os = row.os
           },
         },
         {
           rows: unameRows,
           apply: (entry, row) => {
-            entry.kernel = row.kernel || ''
+            if (row.kernel !== null && row.kernel !== undefined) entry.kernel = row.kernel
           },
         },
-      ], () => ({
-        loc: '',
-        have_ipv4: 'no',
-        have_ipv6: 'no',
-        up_mbps: 0,
-        down_mbps: 0,
-        cpu: '',
-        kernel: '',
-        traffic_quota_gb: 0,
-        os: '',
-      }))
+      ])
 
       return jsonResponse(result)
     } catch {

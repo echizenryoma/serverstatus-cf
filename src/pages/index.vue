@@ -903,6 +903,9 @@
   }
 
   function normalizePingMetric (value, max) {
+    if (value === null || value === undefined) {
+      return max
+    }
     return Math.min(max, Math.round(value || 0))
   }
 
