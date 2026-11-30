@@ -26,17 +26,21 @@ FROM (
 WHERE rn = 1
 `
       const lossSql = `
-SELECT host, target, loss_pct
+SELECT
+  host,
+  target,
+  AVG(greptime_value) * 100.0 AS loss_pct
 FROM (
   SELECT
     host,
     target,
-    greptime_value * 100.0 AS loss_pct,
+    greptime_value,
     ROW_NUMBER() OVER (PARTITION BY host, target ORDER BY greptime_timestamp DESC) AS rn
   FROM ping_loss_ratio
-  WHERE greptime_timestamp >= now() - INTERVAL '30 seconds'
+  WHERE greptime_timestamp >= now() - INTERVAL '5 minutes'
 ) t
-WHERE rn = 1
+WHERE rn <= 100
+GROUP BY host, target
 `
 
       const [rttRows, lossRows] = await executeGreptimeQueries(env, [rttSql, lossSql])
