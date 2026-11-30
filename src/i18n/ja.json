@@ -2,7 +2,7 @@
   "app": {
     "title": "サーバーステータス",
     "footer": {
-      "poweredBy": "℗ {influxDb}、{cloudflarePage} によって提供されています",
+      "poweredBy": "℗ {greptimeDb}、{cloudflarePage} によって提供されています",
       "copyright": "Copyright © {year} Designed by {author}"
     }
   },

@@ -3,8 +3,8 @@
     <div class="text-body-small mb-1">
       {{ appVersion }}
       <i18n-t keypath="app.footer.poweredBy">
-        <template #influxDb>
-          <a href="https://www.influxdata.com/" target="_blank">InfluxDB</a>
+        <template #greptimeDb>
+          <a href="https://greptime.com/" target="_blank">GreptimeDB</a>
         </template>
 
         <template #cloudflarePage>
