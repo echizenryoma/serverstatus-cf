@@ -1,24 +1,53 @@
-import { queryInflux } from '../../utils'
+import { executeGreptimeQueries, jsonResponse, mergeByHost } from '../../utils'
 
 export async function onRequest ({ request, env }) {
   if (request.method === 'GET') {
     try {
-      const influxQl = `
-from(bucket: "server")
-  |> range(start: -10s)
-  |> filter(fn: (r) => r["_measurement"] == "disk")
-  |> filter(fn: (r) =>
-    (r["_field"] == "used" or r["_field"] == "total")
-    and (r["path"] == "/" or r["path"] == "/opt")
-  )
-  |> group(columns: ["_field", "host"])
-  |> last()
-  |> pivot(rowKey:["host"], columnKey: ["_field"], valueColumn: "_value")
-  |> fill(column: "total", value: 0)
-  |> fill(column: "used", value: 0)
-  |> keep(columns: ["host", "total", "used"])
+      const buildDiskSql = table => `
+SELECT
+  host,
+  SUM(val) AS total_bytes
+FROM (
+  SELECT
+    host,
+    device,
+    greptime_value AS val,
+    ROW_NUMBER() OVER (PARTITION BY host, device ORDER BY greptime_timestamp DESC, mountpoint ASC) AS rn
+  FROM ${table}
+  WHERE greptime_timestamp >= now() - INTERVAL '30 seconds'
+    AND mountpoint IN ('/', '/data')
+) t
+WHERE rn = 1
+GROUP BY host
 `
-      return await queryInflux(env, influxQl)
+
+      const [sizeRows, freeRows] = await executeGreptimeQueries(env, [
+        buildDiskSql('node_filesystem_size_bytes'),
+        buildDiskSql('node_filesystem_free_bytes'),
+      ])
+
+      const result = mergeByHost([
+        {
+          rows: sizeRows,
+          apply: (entry, row) => {
+            entry.total = Number(row.total_bytes) || 0
+          },
+        },
+        {
+          rows: freeRows,
+          apply: (entry, row) => {
+            entry._free = Number(row.total_bytes) || 0
+          },
+        },
+      ], () => ({
+        total: 0,
+        _free: 0,
+      })).map(({ _free, ...entry }) => ({
+        ...entry,
+        used: Math.max(0, entry.total - _free),
+      }))
+
+      return jsonResponse(result)
     } catch {
       return new Response('Internal Server Error', { status: 500 })
     }

@@ -1,69 +1,85 @@
-import { queryInflux } from '../../utils'
+import { executeGreptimeQueries, jsonResponse, mergeByHost } from '../../utils'
+
+const TARGET_KEY_MAP = {
+  'cd.ct.rdbg.net': 'ctv4',
+  'cd.cm.rdbg.net': 'cmv4',
+  'cd.cu.rdbg.net': 'cuv4',
+  '6.cd.ct.rdbg.net': 'ctv6',
+  '6.cd.cm.rdbg.net': 'cmv6',
+  '6.cd.cu.rdbg.net': 'cuv6',
+}
 
 export async function onRequest ({ request, env }) {
   if (request.method === 'GET') {
     try {
-      const influxQl = `
-ping = from(bucket: "server")
-  |> range(start: -20s)
-  |> filter(fn: (r) => r["_measurement"] == "ping")
-  |> filter(fn: (r) => r["_field"] == "average_response_ms")
-  |> group(columns: ["_field", "host", "url"])
-  |> last()
-  |> pivot(rowKey:["host"], columnKey: ["url"], valueColumn: "_value")
-  |> fill(column: "cd.ct.rdbg.net", value: 500.0)
-  |> fill(column: "cd.cm.rdbg.net", value: 500.0)
-  |> fill(column: "cd.cu.rdbg.net", value: 500.0)
-  |> fill(column: "6.cd.ct.rdbg.net", value: 500.0)
-  |> fill(column: "6.cd.cm.rdbg.net", value: 500.0)
-  |> fill(column: "6.cd.cu.rdbg.net", value: 500.0)
-  |> rename(columns: {
-      "6.cd.ct.rdbg.net": "ping_ctv6",
-      "6.cd.cm.rdbg.net": "ping_cmv6",
-      "6.cd.cu.rdbg.net": "ping_cuv6",
-      "cd.ct.rdbg.net": "ping_ctv4",
-      "cd.cm.rdbg.net": "ping_cmv4",
-      "cd.cu.rdbg.net": "ping_cuv4",
-  })
-  |> keep(columns: ["host", "ping_ctv4", "ping_cmv4", "ping_cuv4", "ping_ctv6", "ping_cmv6", "ping_cuv6"])
-
-loss = from(bucket: "server")
-  |> range(start: -120s)
-  |> filter(fn: (r) => r["_measurement"] == "ping")
-  |> filter(fn: (r) => r["_field"] == "packets_transmitted" or r["_field"] == "packets_received")
-  |> group(columns: ["_field", "host", "url"])
-  |> sum()
-  |> pivot(rowKey:["host"], columnKey: ["_field"], valueColumn: "_value")
-  |> map(fn: (r) => ({
-        r with
-        packets_loss_rate: (float(v: r.packets_transmitted - r.packets_received) / float(v: r.packets_transmitted)) * 100.0
-    }))
-  |> pivot(rowKey:["host"], columnKey: ["url"], valueColumn: "packets_loss_rate")
-  |> fill(column: "cd.ct.rdbg.net", value: 100.0)
-  |> fill(column: "cd.cm.rdbg.net", value: 100.0)
-  |> fill(column: "cd.cu.rdbg.net", value: 100.0)
-  |> fill(column: "6.cd.ct.rdbg.net", value: 100.0)
-  |> fill(column: "6.cd.cm.rdbg.net", value: 100.0)
-  |> fill(column: "6.cd.cu.rdbg.net", value: 100.0)
-  |> rename(columns: {
-      "6.cd.ct.rdbg.net": "loss_ctv6",
-      "6.cd.cm.rdbg.net": "loss_cmv6",
-      "6.cd.cu.rdbg.net": "loss_cuv6",
-      "cd.ct.rdbg.net": "loss_ctv4",
-      "cd.cm.rdbg.net": "loss_cmv4",
-      "cd.cu.rdbg.net": "loss_cuv4",
-  })
-  |> keep(columns: ["host", "loss_ctv4", "loss_cmv4", "loss_cuv4", "loss_ctv6", "loss_cmv6", "loss_cuv6"])
-
-join(
-  tables: {
-    ping: ping,
-    loss: loss,
-  },
-  on: ["host"]
-)
+      const rttSql = `
+SELECT host, target, rtt_ms
+FROM (
+  SELECT
+    host,
+    target,
+    greptime_value * 1000.0 AS rtt_ms,
+    ROW_NUMBER() OVER (PARTITION BY host, target ORDER BY greptime_timestamp DESC) AS rn
+  FROM ping_rtt_mean_seconds
+  WHERE greptime_timestamp >= now() - INTERVAL '30 seconds'
+) t
+WHERE rn = 1
 `
-      return await queryInflux(env, influxQl)
+      const lossSql = `
+SELECT host, target, loss_pct
+FROM (
+  SELECT
+    host,
+    target,
+    greptime_value * 100.0 AS loss_pct,
+    ROW_NUMBER() OVER (PARTITION BY host, target ORDER BY greptime_timestamp DESC) AS rn
+  FROM ping_loss_ratio
+  WHERE greptime_timestamp >= now() - INTERVAL '30 seconds'
+) t
+WHERE rn = 1
+`
+
+      const [rttRows, lossRows] = await executeGreptimeQueries(env, [rttSql, lossSql])
+
+      const result = mergeByHost([
+        {
+          rows: rttRows,
+          apply: (entry, row) => {
+            const suffix = TARGET_KEY_MAP[row.target]
+            if (suffix && row.rtt_ms !== null && row.rtt_ms !== undefined) {
+              entry[`ping_${suffix}`] = Number(row.rtt_ms)
+            }
+          },
+        },
+        {
+          rows: lossRows,
+          apply: (entry, row) => {
+            const suffix = TARGET_KEY_MAP[row.target]
+            if (suffix && row.loss_pct !== null && row.loss_pct !== undefined) {
+              const loss = Number(row.loss_pct)
+              entry[`loss_${suffix}`] = loss
+              if (loss >= 100 && entry[`ping_${suffix}`] === 0) {
+                entry[`ping_${suffix}`] = 500
+              }
+            }
+          },
+        },
+      ], () => ({
+        ping_ctv4: 500,
+        ping_cmv4: 500,
+        ping_cuv4: 500,
+        ping_ctv6: 500,
+        ping_cmv6: 500,
+        ping_cuv6: 500,
+        loss_ctv4: 100,
+        loss_cmv4: 100,
+        loss_cuv4: 100,
+        loss_ctv6: 100,
+        loss_cmv6: 100,
+        loss_cuv6: 100,
+      }))
+
+      return jsonResponse(result)
     } catch {
       return new Response('Internal Server Error', { status: 500 })
     }

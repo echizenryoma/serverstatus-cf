@@ -279,7 +279,6 @@
 </template>
 
 <script setup>
-  import { linesToTables, stringToLines } from '@influxdata/influxdb-client'
   import axios from 'axios'
   import { ms } from 'enhanced-ms'
   import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
@@ -1020,27 +1019,6 @@
     appendLatencyChart(view, activeMetrics)
   }
 
-  function parseInfluxCsv (csvText) {
-    if (!csvText || typeof csvText !== 'string') {
-      return []
-    }
-    const rows = []
-    try {
-      stringToLines(csvText, linesToTables({
-        next (row, tableMeta) {
-          rows.push(tableMeta.toObject(row))
-        },
-        error (err) {
-          console.error('Failed to parse Influx CSV:', err)
-        },
-        complete () {},
-      }))
-    } catch (error) {
-      console.error('parseInfluxCsv error:', error)
-    }
-    return rows
-  }
-
   function updateViewData () {
     if (!db.value || db.value.length === 0) {
       return
@@ -1093,12 +1071,11 @@
       const dataMap = new Map(db.value.map(row => [row.host, row]))
 
       for (const { key, res } of results) {
-        if (!res || !res.data) {
+        if (!res || !Array.isArray(res.data)) {
           continue
         }
 
-        const csvText = res.data
-        const rows = parseInfluxCsv(csvText)
+        const rows = res.data
 
         for (const row of rows.filter(
           row => row.host && String(row.host).trim() !== '',

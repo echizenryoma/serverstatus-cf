@@ -1,28 +1,51 @@
-import { queryInflux } from '../../utils'
+import { executeGreptimeQueries, jsonResponse, latestByHostSql, mergeByHost } from '../../utils'
 
 export async function onRequest ({ request, env }) {
   if (request.method === 'GET') {
     try {
-      const influxQl = `
-from(bucket: "server")
-  |> range(start: -10s)
-  |> filter(fn: (r) => r["_measurement"] == "mem")
-  |> filter(fn: (r) =>
-    r["_field"] == "total" or
-    r["_field"] == "used" or
-    r["_field"] == "swap_total" or
-    r["_field"] == "swap_free"
-  )
-  |> group(columns: ["_field", "host"])
-  |> last()
-  |> pivot(rowKey:["host"], columnKey: ["_field"], valueColumn: "_value")
-  |> fill(column: "total", value: 0)
-  |> fill(column: "used", value: 0)
-  |> fill(column: "swap_total", value: 0)
-  |> fill(column: "swap_free", value: 0)
-  |> keep(columns: ["host", "total", "used", "swap_total", "swap_free"])
-`
-      return await queryInflux(env, influxQl)
+      const [totalRows, availRows, swapTotalRows, swapFreeRows] = await executeGreptimeQueries(env, [
+        latestByHostSql('node_memory_MemTotal_bytes'),
+        latestByHostSql('node_memory_MemAvailable_bytes'),
+        latestByHostSql('node_memory_SwapTotal_bytes'),
+        latestByHostSql('node_memory_SwapFree_bytes'),
+      ])
+
+      const result = mergeByHost([
+        {
+          rows: totalRows,
+          apply: (entry, row) => {
+            entry.total = Number(row.value) || 0
+          },
+        },
+        {
+          rows: availRows,
+          apply: (entry, row) => {
+            entry._available = Number(row.value) || 0
+          },
+        },
+        {
+          rows: swapTotalRows,
+          apply: (entry, row) => {
+            entry.swap_total = Number(row.value) || 0
+          },
+        },
+        {
+          rows: swapFreeRows,
+          apply: (entry, row) => {
+            entry.swap_free = Number(row.value) || 0
+          },
+        },
+      ], () => ({
+        total: 0,
+        _available: 0,
+        swap_total: 0,
+        swap_free: 0,
+      })).map(({ _available, ...entry }) => ({
+        ...entry,
+        used: Math.max(0, entry.total - _available),
+      }))
+
+      return jsonResponse(result)
     } catch {
       return new Response('Internal Server Error', { status: 500 })
     }

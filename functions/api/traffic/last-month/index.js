@@ -1,4 +1,5 @@
-import { queryInflux } from '../../../utils'
+import { jsonResponse } from '../../../utils'
+import { queryTrafficTotals } from '../utils'
 
 export async function onRequest ({ request, env }) {
   if (request.method === 'GET') {
@@ -14,21 +15,8 @@ export async function onRequest ({ request, env }) {
       const start = new Date(stop)
       start.setUTCHours(0, 0, 0, 0)
 
-      console.log('start:', start.toISOString())
-      console.log('stop:', stop.toISOString())
-
-      const influxQl = `
-from(bucket: "history")
-  |> range(start: ${start.toISOString()}, stop: ${stop.toISOString()})
-  |> filter(fn: (r) => r["_measurement"] == "net")
-  |> filter(fn: (r) => r["_field"] == "bytes_recv" or r["_field"] == "bytes_sent")
-  |> first()
-  |> group(columns: ["_field", "host"])
-  |> sum()
-  |> pivot(rowKey:["host"], columnKey: ["_field"], valueColumn: "_value")
-  |> keep(columns: ["host", "bytes_recv", "bytes_sent"])
-`
-      return await queryInflux(env, influxQl)
+      const result = await queryTrafficTotals(env, { start, stop, order: 'ASC' })
+      return jsonResponse(result)
     } catch {
       return new Response('Internal Server Error', { status: 500 })
     }
