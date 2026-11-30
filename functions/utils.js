@@ -100,7 +100,7 @@ export function jsonResponse (data, status = 200) {
   })
 }
 
-export function latestByHostSql (table, valueExpr = 'greptime_value AS value', window = '30 seconds', extraWhere = '') {
+export function latestByHostSql (table, valueExpr = 'greptime_value AS value', window = '15 seconds', extraWhere = '') {
   const whereClause = extraWhere ? ` AND ${extraWhere}` : ''
   return `
 SELECT host, value

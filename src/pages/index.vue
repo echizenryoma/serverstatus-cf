@@ -353,8 +353,8 @@
   const apiConfigs = [
     { key: 'cpu', url: '/api/cpu', intervalMs: 1000, lastFetch: 0 },
     { key: 'net', url: '/api/net', intervalMs: 1000, lastFetch: 0 },
-    { key: 'ping', url: '/api/ping', intervalMs: 1000, lastFetch: 0 },
-    { key: 'info', url: '/api/info', intervalMs: 1000, lastFetch: 0 },
+    { key: 'ping', url: '/api/ping', intervalMs: 10_000, lastFetch: 0 },
+    { key: 'info', url: '/api/info', intervalMs: 30_000, lastFetch: 0 },
     { key: 'mem', url: '/api/mem', intervalMs: 10_000, lastFetch: 0 },
     { key: 'disk', url: '/api/disk', intervalMs: 10_000, lastFetch: 0 },
     { key: 'traffic', url: '/api/traffic', intervalMs: 10_000, lastFetch: 0 },

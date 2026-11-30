@@ -4,48 +4,25 @@ export async function onRequest ({ request, env }) {
   if (request.method === 'GET') {
     try {
       const cpuSql = `
-WITH per_ts AS (
+WITH per_core_mode AS (
   SELECT
     host,
+    cpu,
     mode,
-    greptime_timestamp,
-    SUM(greptime_value) AS val,
-    COUNT(DISTINCT cpu) AS n_cpus
+    GREATEST(0.0, MAX(greptime_value) - MIN(greptime_value)) AS delta
   FROM node_cpu_seconds_total
-  WHERE greptime_timestamp >= now() - INTERVAL '10 seconds'
-  GROUP BY host, mode, greptime_timestamp
-),
-ranked AS (
-  SELECT
-    host,
-    mode,
-    val,
-    n_cpus,
-    ROW_NUMBER() OVER (PARTITION BY host, mode ORDER BY greptime_timestamp DESC) AS rn
-  FROM per_ts
-),
-deltas AS (
-  SELECT
-    cur.host,
-    cur.mode,
-    cur.n_cpus,
-    GREATEST(0.0, cur.val - prev.val) AS delta
-  FROM ranked cur
-  JOIN ranked prev
-    ON cur.host = prev.host
-    AND cur.mode = prev.mode
-    AND cur.rn = 1
-    AND prev.rn = 2
+  WHERE greptime_timestamp >= now() - INTERVAL '5 seconds'
+  GROUP BY host, cpu, mode
 ),
 totals AS (
   SELECT
     host,
-    MAX(n_cpus) AS n_cpus,
+    COUNT(DISTINCT cpu) AS n_cpus,
     SUM(delta) AS total_delta,
     SUM(CASE WHEN mode = 'system' THEN delta ELSE 0.0 END) AS system_delta,
     SUM(CASE WHEN mode = 'user' THEN delta ELSE 0.0 END) AS user_delta,
     SUM(CASE WHEN mode = 'steal' THEN delta ELSE 0.0 END) AS steal_delta
-  FROM deltas
+  FROM per_core_mode
   GROUP BY host
 )
 SELECT

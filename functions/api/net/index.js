@@ -4,36 +4,21 @@ export async function onRequest ({ request, env }) {
   if (request.method === 'GET') {
     try {
       const buildNetRateSql = table => `
-WITH ranked AS (
+WITH per_dev AS (
   SELECT
     host,
     device,
-    greptime_value AS val,
-    EXTRACT(EPOCH FROM greptime_timestamp) AS ts_sec,
-    ROW_NUMBER() OVER (PARTITION BY host, device ORDER BY greptime_timestamp DESC) AS rn
+    GREATEST(0.0, MAX(greptime_value) - MIN(greptime_value)) AS delta_bytes,
+    EXTRACT(EPOCH FROM (MAX(greptime_timestamp) - MIN(greptime_timestamp))) AS delta_sec
   FROM ${table}
-  WHERE greptime_timestamp >= now() - INTERVAL '10 seconds'
+  WHERE greptime_timestamp >= now() - INTERVAL '5 seconds'
     AND ${NET_DEVICE_FILTER}
-),
-rates AS (
-  SELECT
-    cur.host,
-    CASE
-      WHEN cur.ts_sec > prev.ts_sec AND cur.val >= prev.val
-      THEN (cur.val - prev.val) / (cur.ts_sec - prev.ts_sec)
-      ELSE 0.0
-    END AS rate
-  FROM ranked cur
-  JOIN ranked prev
-    ON cur.host = prev.host
-    AND cur.device = prev.device
-    AND cur.rn = 1
-    AND prev.rn = 2
+  GROUP BY host, device
 )
 SELECT
   host,
-  SUM(rate) AS total_rate
-FROM rates
+  SUM(CASE WHEN delta_sec > 0 THEN delta_bytes / delta_sec ELSE 0.0 END) AS total_rate
+FROM per_dev
 GROUP BY host
 `
 

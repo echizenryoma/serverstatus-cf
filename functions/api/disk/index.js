@@ -1,6 +1,6 @@
 import { executeGreptimeQueries, jsonResponse, mergeByHost } from '../../utils'
 
-export async function onRequest({ request, env }) {
+export async function onRequest ({ request, env }) {
   if (request.method === 'GET') {
     try {
       const buildDiskSql = table => `

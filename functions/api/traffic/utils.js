@@ -1,9 +1,10 @@
 import { executeGreptimeQueries, mergeByHost, NET_DEVICE_FILTER } from '../../utils'
 
-export async function queryTrafficTotals (env, { window = '30 seconds', start = null, stop = null, order = 'DESC' } = {}) {
+export async function queryTrafficTotals (env, { window = '15 seconds', start = null, stop = null, order = 'DESC' } = {}) {
   const timeFilter = start && stop
     ? `greptime_timestamp >= '${start.toISOString()}' AND greptime_timestamp < '${stop.toISOString()}'`
     : `greptime_timestamp >= now() - INTERVAL '${window}'`
+  const aggFn = order === 'ASC' ? 'MIN' : 'MAX'
 
   const buildSql = table => `
 SELECT
@@ -13,13 +14,12 @@ FROM (
   SELECT
     host,
     device,
-    greptime_value AS val,
-    ROW_NUMBER() OVER (PARTITION BY host, device ORDER BY greptime_timestamp ${order}) AS rn
+    ${aggFn}(greptime_value) AS val
   FROM ${table}
   WHERE ${timeFilter}
     AND ${NET_DEVICE_FILTER}
+  GROUP BY host, device
 ) t
-WHERE rn = 1
 GROUP BY host
 `
 
