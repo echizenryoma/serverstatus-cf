@@ -97,6 +97,7 @@
     />
 
     <v-data-table
+      v-model:sort-by="sortBy"
       class="elevation-1 frosted-table rounded-xl"
       :expanded="expandedRows"
       fixed-header
@@ -329,6 +330,7 @@
   const darkMode = ref(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
   const isRefreshEnabled = ref(true)
   const expandedRows = ref([])
+  const sortBy = ref([{ key: 'host', order: 'asc' }])
   const db = ref([])
   const viewData = ref([])
   const currentDate = ref('')
