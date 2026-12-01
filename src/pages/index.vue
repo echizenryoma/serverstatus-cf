@@ -315,6 +315,7 @@
   const maxHistoryPoints = 60
   const refreshIntervalMs = 1000
   const minFetchIntervalMs = 800
+  const requestTimeoutMs = 1000
   const searchKeywords = ['iepl', 'nat', 'cn', 'hk', 'jp', 'sg', 'us']
 
   const { t, locale } = useI18n()
@@ -1084,16 +1085,25 @@
 
     lastFetchStartAt = now
     fetchInFlight = true
+    let hasFailedRequest = false
 
     const pendingRequests = pendingConfigs.map(config => {
       // 请求发出时就标记时间，避免慢响应期间被重复发起
       config.lastFetch = now
-      return axios.get(`${baseUrl}${config.url}`)
-        .then(res => ({ key: config.key, res }))
+      return axios.get(`${baseUrl}${config.url}`, { timeout: requestTimeoutMs })
+        .then(res => {
+          if (!res || !Array.isArray(res.data)) {
+            config.lastFetch = 0
+            hasFailedRequest = true
+            return { key: config.key, res: null }
+          }
+          return { key: config.key, res }
+        })
         .catch(error => {
           console.error(`Fetch failed for ${config.url}`, error)
           // 失败的接口下一轮立即重试
           config.lastFetch = 0
+          hasFailedRequest = true
           return { key: config.key, res: null }
         })
     })
@@ -1129,6 +1139,10 @@
       console.error('fetchData error:', error)
     } finally {
       fetchInFlight = false
+      if (hasFailedRequest && isRefreshEnabled.value) {
+        const retryDelay = Math.max(0, minFetchIntervalMs - (Date.now() - lastFetchStartAt))
+        scheduleFetch(retryDelay)
+      }
     }
   }
 
