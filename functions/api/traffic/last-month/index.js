@@ -15,7 +15,12 @@ export async function onRequest ({ request, env }) {
       const start = new Date(stop)
       start.setUTCHours(0, 0, 0, 0)
 
-      const result = await queryTrafficTotals(env, { start, stop, order: 'ASC' })
+      const result = await queryTrafficTotals(env, {
+        start,
+        stop,
+        order: 'ASC',
+        db: 'server_history',
+      })
       return jsonResponse(result)
     } catch {
       return new Response('Internal Server Error', { status: 500 })

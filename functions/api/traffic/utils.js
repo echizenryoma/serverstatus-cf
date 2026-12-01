@@ -1,6 +1,6 @@
 import { executeGreptimeQueries, mergeByHost, NET_DEVICE_FILTER } from '../../utils'
 
-export async function queryTrafficTotals (env, { window = '15 seconds', start = null, stop = null, order = 'DESC' } = {}) {
+export async function queryTrafficTotals (env, { window = '15 seconds', start = null, stop = null, order = 'DESC', db = null } = {}) {
   const timeFilter = start && stop
     ? `greptime_timestamp >= '${start.toISOString()}' AND greptime_timestamp < '${stop.toISOString()}'`
     : `greptime_timestamp >= now() - INTERVAL '${window}'`
@@ -26,7 +26,7 @@ GROUP BY host
   const [recvRows, sentRows] = await executeGreptimeQueries(env, [
     buildSql('node_network_receive_bytes_total'),
     buildSql('node_network_transmit_bytes_total'),
-  ])
+  ], db)
 
   return mergeByHost([
     {

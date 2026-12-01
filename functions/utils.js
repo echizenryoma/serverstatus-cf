@@ -7,7 +7,7 @@ const CORS_HEADERS = {
 
 export const NET_DEVICE_FILTER = '(device LIKE \'wan%\' OR device LIKE \'eth%\' OR device LIKE \'ens%\' OR device LIKE \'enp%\' OR device LIKE \'eno%\' OR device LIKE \'em%\')'
 
-function getGreptimeEndpoint (env) {
+function getGreptimeEndpoint (env, dbName = null) {
   const rawHost = (env.GREPTIME_HOST || '').trim()
   if (!rawHost) {
     throw new Error('GREPTIME_HOST environment variable is not configured')
@@ -15,7 +15,7 @@ function getGreptimeEndpoint (env) {
   const baseUrl = rawHost.startsWith('http://') || rawHost.startsWith('https://')
     ? rawHost.replace(/\/+$/, '')
     : `https://${rawHost.replace(/\/+$/, '')}`
-  const db = env.GREPTIME_DB || 'server'
+  const db = dbName || 'server'
   return `${baseUrl}/v1/sql?db=${encodeURIComponent(db)}`
 }
 
@@ -47,7 +47,7 @@ function recordsToObjects (records) {
   })
 }
 
-export async function executeGreptimeSql (env, sql) {
+export async function executeGreptimeSql (env, sql, db = null) {
   const headers = {
     'Content-Type': 'application/x-www-form-urlencoded',
   }
@@ -56,7 +56,7 @@ export async function executeGreptimeSql (env, sql) {
     headers.Authorization = auth
   }
 
-  const response = await fetch(getGreptimeEndpoint(env), {
+  const response = await fetch(getGreptimeEndpoint(env, db), {
     method: 'POST',
     headers,
     body: new URLSearchParams({ sql }).toString(),
@@ -76,9 +76,9 @@ export async function executeGreptimeSql (env, sql) {
   return recordsToObjects(firstOutput?.records)
 }
 
-export async function executeGreptimeQueries (env, queries) {
+export async function executeGreptimeQueries (env, queries, db = null) {
   const results = await Promise.allSettled(
-    queries.map(sql => executeGreptimeSql(env, sql)),
+    queries.map(sql => executeGreptimeSql(env, sql, db)),
   )
   const rejected = results.filter(result => result.status === 'rejected')
   for (const failure of rejected) {
