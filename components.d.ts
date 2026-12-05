@@ -12,13 +12,19 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     CobeGlobe: typeof import('./src/components/CobeGlobe.vue')['default']
+    DashboardToolbar: typeof import('./src/components/dashboard/DashboardToolbar.vue')['default']
     ExpandedRow: typeof import('./src/components/ExpandedRow.vue')['default']
     Footer: typeof import('./src/components/Footer.vue')['default']
     GlobeDialog: typeof import('./src/components/GlobeDialog.vue')['default']
     LatencyChart: typeof import('./src/components/LatencyChart.vue')['default']
+    LocationCell: typeof import('./src/components/dashboard/cells/LocationCell.vue')['default']
+    NetProtoCell: typeof import('./src/components/dashboard/cells/NetProtoCell.vue')['default']
+    OsCell: typeof import('./src/components/dashboard/cells/OsCell.vue')['default']
     OverviewBar: typeof import('./src/components/OverviewBar.vue')['default']
+    PingCell: typeof import('./src/components/dashboard/cells/PingCell.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    ServerTable: typeof import('./src/components/dashboard/ServerTable.vue')['default']
     SpeedChart: typeof import('./src/components/SpeedChart.vue')['default']
   }
 }
