@@ -3,7 +3,7 @@ import { ref } from 'vue'
 
 const refreshIntervalMs = 1000
 const minFetchIntervalMs = 800
-const requestTimeoutMs = 1000
+const requestTimeoutMs = 2000
 const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
 
 function createApiConfigs () {
